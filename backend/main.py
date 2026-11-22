@@ -1,4 +1,5 @@
 
+ 
 from fastapi import FastAPI
 
 from backend.routes.login import router as login_router
@@ -21,6 +22,8 @@ from backend.services.pubsub_listener import (
 from backend.routes.detail_router import router as detail_router, ws_router as detail_ws
 from backend.routes.chat_router    import router as ats_router,    ws_router as ats_ws
 
+ 
+
 app = FastAPI()
 app.add_middleware(
     CORSMiddleware,
@@ -31,8 +34,8 @@ app.add_middleware(
 )
 app.include_router(detail_router)
 app.include_router(detail_ws)
-app.include_router(ats_router)
 app.include_router(ats_ws)
+app.include_router(ats_router)
 app.include_router(register_router)
 app.include_router(login_router)
 app.include_router(details_router)
@@ -42,7 +45,6 @@ app.include_router(user_policy_router)
 app.include_router(chat_router)
 app.include_router(auth_routes.router)
 app.include_router(google_form_router)
-
 @app.get("/")
 def home():
 
@@ -58,4 +60,3 @@ def startup_event():
 @app.on_event("shutdown")
 def shutdown_event():
     stop_pubsub_listener()
-
