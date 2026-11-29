@@ -2,6 +2,7 @@ import json
 import os
 import threading
 import time
+import tempfile
 
 from google.cloud import pubsub_v1
 from google.oauth2 import service_account
@@ -28,22 +29,20 @@ def _get_subscriber():
     global subscriber
 
     if subscriber is None:
-        # ✅ FIXED: Explicitly load the credentials from the Render secret file
-        # or local path.
-        creds_path = os.getenv(
-            "GOOGLE_APPLICATION_CREDENTIALS", 
-            "backend/authen/pubsub_credentials.json"
-        )
+        print("DEBUG: Attempting to initialize Pub/Sub subscriber...")
         
-        if os.path.exists(creds_path):
-            credentials = service_account.Credentials.from_service_account_file(creds_path)
-            subscriber = pubsub_v1.SubscriberClient(credentials=credentials)
-        else:
-            # Fallback to default ADC if file isn't found
+        creds_path = os.getenv("GOOGLE_APPLICATION_CREDENTIALS", "")
+        print(f"DEBUG: GOOGLE_APPLICATION_CREDENTIALS is set to: {creds_path}")
+        print(f"DEBUG: Does the file exist? {os.path.exists(creds_path)}")
+
+        try:
             subscriber = pubsub_v1.SubscriberClient()
+            print("DEBUG: SubscriberClient initialized successfully!")
+        except DefaultCredentialsError:
+            print("ERROR: Could not find credentials.json. Check GOOGLE_APPLICATION_CREDENTIALS.")
+            raise
 
     return subscriber
-
 
 def _process_message(received_message):
     message = received_message.message
@@ -92,6 +91,9 @@ def _listen():
             "Google Cloud credentials are not configured."
         )
         return 
+    except Exception as e:
+        print(f"Pub/Sub listener not started. Error: {e}")
+        return
 
     while not _stop_event.is_set():
         try:
