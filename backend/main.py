@@ -60,3 +60,4 @@ def startup_event():
 @app.on_event("shutdown")
 def shutdown_event():
     stop_pubsub_listener()
+
