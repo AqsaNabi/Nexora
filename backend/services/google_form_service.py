@@ -1,5 +1,6 @@
 import json
 import os
+import tempfile
 from pathlib import Path
 
 from google.oauth2.credentials import Credentials
@@ -13,13 +14,24 @@ from googleapiclient.discovery import build
 
 BASE_DIR = Path(__file__).resolve().parents[1]
 
-# ✅ FIXED: Use Render path, fallback to local path
-TOKEN_FILE = Path(
-    os.getenv(
-        "GOOGLE_TOKEN_PATH", 
-        str(BASE_DIR / "authen" / "token.json")
+# ✅ FIXED: Prioritize environment variable, fallback to local path
+env_token_json = os.getenv("GOOGLE_TOKEN_JSON")
+if env_token_json:
+    # If on Render, write the JSON string to a temp file
+    TOKEN_FILE = Path(tempfile.gettempdir()) / "token.json"
+    try:
+        with open(TOKEN_FILE, "w", encoding="utf-8") as f:
+            f.write(env_token_json)
+    except Exception as e:
+        print(f"Error writing GOOGLE_TOKEN_JSON to temp file: {e}")
+else:
+    # Local fallback
+    TOKEN_FILE = Path(
+        os.getenv(
+            "GOOGLE_TOKEN_PATH", 
+            str(BASE_DIR / "authen" / "token.json")
+        )
     )
-)
 
 FORMS_SCOPE = [
     "https://www.googleapis.com/auth/forms.body",
@@ -56,8 +68,8 @@ def get_credentials():
 
     if not TOKEN_FILE.exists():
         raise FileNotFoundError(
-            "Google authentication token not found. "
-            "Please authenticate with Google first."
+            f"Google authentication token not found at {TOKEN_FILE}. "
+            "Please ensure GOOGLE_TOKEN_JSON is set on Render."
         )
 
     credentials = Credentials.from_authorized_user_file(
@@ -69,7 +81,7 @@ def get_credentials():
 
         credentials.refresh(Request())
 
-        # ✅ FIXED: Ignore write errors if running on a read-only filesystem (Render)
+        # Ignore write errors if running on a read-only filesystem
         try:
             TOKEN_FILE.write_text(
                 credentials.to_json(),
@@ -687,4 +699,4 @@ def create_google_form_from_json(data):
         title=form_title,
         questions=questions,
         job_description=job_description
-    )
+    ) 

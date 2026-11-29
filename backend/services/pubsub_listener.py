@@ -1,9 +1,11 @@
-
 import json
+import os
 import threading
 import time
+import tempfile
 
 from google.cloud import pubsub_v1
+from google.oauth2 import service_account
 from google.auth.exceptions import DefaultCredentialsError
 
 from backend.services.applicant_response_service import (
@@ -27,10 +29,20 @@ def _get_subscriber():
     global subscriber
 
     if subscriber is None:
-        subscriber = pubsub_v1.SubscriberClient()
+        print("DEBUG: Attempting to initialize Pub/Sub subscriber...")
+        
+        creds_path = os.getenv("GOOGLE_APPLICATION_CREDENTIALS", "")
+        print(f"DEBUG: GOOGLE_APPLICATION_CREDENTIALS is set to: {creds_path}")
+        print(f"DEBUG: Does the file exist? {os.path.exists(creds_path)}")
+
+        try:
+            subscriber = pubsub_v1.SubscriberClient()
+            print("DEBUG: SubscriberClient initialized successfully!")
+        except DefaultCredentialsError:
+            print("ERROR: Could not find credentials.json. Check GOOGLE_APPLICATION_CREDENTIALS.")
+            raise
 
     return subscriber
-
 
 def _process_message(received_message):
     message = received_message.message
@@ -79,6 +91,9 @@ def _listen():
             "Google Cloud credentials are not configured."
         )
         return 
+    except Exception as e:
+        print(f"Pub/Sub listener not started. Error: {e}")
+        return
 
     while not _stop_event.is_set():
         try:
